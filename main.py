@@ -6,7 +6,7 @@ def speech_to_text():
     
     while True:  # Loop indefinitely
         # Use the microphone as source for input
-        with sr.Microphone(device_index=27) as source:
+        with sr.Microphone(device_index=3) as source:
             recognizer.adjust_for_ambient_noise(source)  # Adjusting for ambient noise
             print("Please speak now...")
             
@@ -15,7 +15,8 @@ def speech_to_text():
                 audio_data = recognizer.listen(source)  # Increased timeout
                 
                 # Recognize speech using Google Web Speech API
-                text = recognizer.recognize_google(audio_data, language="en-US")
+                # text = recognizer.recognize_google(audio_data, language="en-US")
+                text = recognizer.recognize_google(audio_data, language="id-ID")
                 print("You said: " + text)
                 
                 # Example condition to break the loop: when a specific phrase is recognized

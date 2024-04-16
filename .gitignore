@@ -1,1 +1,4 @@
 waifev
+venv
+.env
+__pycache__
