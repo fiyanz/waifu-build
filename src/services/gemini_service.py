@@ -37,11 +37,12 @@ KURISU_SYSTEM_INSTRUCTION = """
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-response = client.models.generate_content(
-    model="gemini-2.5-flash",
-    config=types.GenerateContentConfig(
-        system_instruction=KURISU_SYSTEM_INSTRUCTION
-    ),
-    contents="Hello there"
-)
-print(response.text)
+def waifu_response(master_prompt: str) -> str:
+    response = client.models.generate_content(
+        model="gemini-2.5-flash-lite",
+        config=types.GenerateContentConfig(
+            system_instruction=KURISU_SYSTEM_INSTRUCTION
+        ),
+        contents=master_prompt
+    )
+    return response.text
