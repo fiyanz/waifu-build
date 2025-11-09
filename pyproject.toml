@@ -12,6 +12,7 @@ dependencies = [
     "charset-normalizer==3.3.2",
     "curl-cffi==0.6.3",
     "discord-py>=2.6.4",
+    "google-genai>=1.46.0",
     "idna==3.7",
     "openai>=2.7.1",
     "pycparser==2.22",
@@ -22,5 +23,4 @@ dependencies = [
     "speechrecognition==3.10.3",
     "typing-extensions==4.11.0",
     "urllib3==2.2.1",
-    "websockets==12.0",
 ]

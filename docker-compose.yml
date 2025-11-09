@@ -1,0 +1,10 @@
+version: '3.8'
+
+services:
+  waifu:
+    build: .
+    restart: unless-stopped
+    environment:
+      - DISCORD_TOKEN=${DISCORD_TOKEN}  # Ensure to set this in your environment
+    volumes:
+      - .:/app  # Mount the current directory to /app in the container

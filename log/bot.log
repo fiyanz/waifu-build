@@ -10,3 +10,15 @@
 2025-11-09 23:32:10,136 - discord.gateway - INFO - Shard ID None has connected to Gateway (Session ID: 9e14835a8dcafdcc0c7c90bf9253f7a9).
 2025-11-09 23:32:12,147 - src.utils.logging_config - INFO - Logged in as kurisu#2098 (ID: 1147784829249798165)
 2025-11-09 23:32:12,148 - src.utils.logging_config - INFO - ------
+2025-11-09 17:19:56,659 - discord.client - WARNING - PyNaCl is not installed, voice will NOT be supported
+2025-11-09 17:19:56,661 - src.utils.logging_config - INFO - Berhasil memuat cog general.
+2025-11-09 17:19:56,661 - discord.client - INFO - logging in using static token
+2025-11-09 17:19:58,925 - discord.gateway - INFO - Shard ID None has connected to Gateway (Session ID: c8e399279c375e428878b8b73a16d0b5).
+2025-11-09 17:20:00,940 - src.utils.logging_config - INFO - Logged in as kurisu#2098 (ID: 1147784829249798165)
+2025-11-09 17:20:00,941 - src.utils.logging_config - INFO - ------
+2025-11-10 00:30:53,403 - discord.client - WARNING - PyNaCl is not installed, voice will NOT be supported
+2025-11-10 00:30:53,404 - src.utils.logging_config - INFO - Berhasil memuat cog general.
+2025-11-10 00:30:53,404 - discord.client - INFO - logging in using static token
+2025-11-10 00:30:55,464 - discord.gateway - INFO - Shard ID None has connected to Gateway (Session ID: 058db49de5aade31803cc52ec5c0409a).
+2025-11-10 00:30:57,476 - src.utils.logging_config - INFO - Logged in as kurisu#2098 (ID: 1147784829249798165)
+2025-11-10 00:30:57,476 - src.utils.logging_config - INFO - ------
