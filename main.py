@@ -3,7 +3,8 @@ import asyncio
 
 from discord.ext import commands
 
-from src.services.gemini_service import waifu_response
+from src.services.history_service import ConversationHistory
+from src.services.gemini_service import create_waifu_service
 from src.utils.config import load_config, create_intents, BotConfig
 from src.utils.waifu_responder import auto_respond
 
@@ -19,9 +20,12 @@ async def create_bot(config: BotConfig) -> commands.Bot:
         help_command=None
     )
 
+    history_service = ConversationHistory()
+    waifu_service = create_waifu_service(history_service)
+
     auto_respond_message = await auto_respond(
         keyword=config.keywords,
-        ai_response=waifu_response()
+        ai_response=waifu_service["waifu_with_context"]
     )
 
     @bot.event
