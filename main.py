@@ -7,7 +7,7 @@ from src.services.history_service import ConversationHistory
 from src.services.gemini_service import create_waifu_service
 from src.utils.config import load_config, create_intents, BotConfig
 from src.utils.waifu_responder import auto_respond
-
+from src.utils.logging_config import logger
 
 async def create_bot(config: BotConfig) -> commands.Bot:
     """
@@ -30,8 +30,8 @@ async def create_bot(config: BotConfig) -> commands.Bot:
 
     @bot.event
     async def on_ready():
-        print(f'Logged in as {bot.user} (ID: {bot.user.id})')
-        print('------')
+        logger.info(f'Logged in as {bot.user} (ID: {bot.user.id})')
+        logger.info('------')
     
     @bot.event
     async def on_message(message: discord.Message):
@@ -39,7 +39,7 @@ async def create_bot(config: BotConfig) -> commands.Bot:
         if message.author.bot:
             return  # Ignore messages from bots
 
-        print(f"Pesan diterima dari {message.author}: {message.content}")
+        logger.debug(f"Pesan diterima dari {message.author}: {message.content}")
         # print(f"Waifu Response: {waifu_response()}")
         await auto_respond_message(bot, message)
         await bot.process_commands(message)
@@ -50,13 +50,11 @@ async def load_command(bot: commands.Bot) -> None:
     Load commands into the bot instance.
     """
     try:
-        
         await bot.load_extension("src.commands.general")
-        print("Berhasil memuat cog general.")
+        logger.info("Berhasil memuat cog general.")
     
     except Exception as e:
-        print(f"Gagal memuat cog general: {e}")
-
+        logger.error(f"Gagal memuat cog general: {e}")
 
 async def main():
     config = load_config()
