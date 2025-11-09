@@ -11,6 +11,7 @@ class BotConfig(NamedTuple):
     intents: dict
     owner_id: int
     debug: bool
+    keywords: Optional[list[str]] = None
 
 
 def load_config() -> BotConfig:
@@ -21,6 +22,8 @@ def load_config() -> BotConfig:
     prefix = os.getenv("BOT_PREFIX", "!")
     owner_id = int(os.getenv("OWNER_ID"))
     debug = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
+    keywords_env = os.getenv("KEYWORDS", "")
+    keywords = keywords_env.split(",") if keywords_env else []
     intents = {
         "guilds": True,
         "messages": True,
@@ -33,7 +36,8 @@ def load_config() -> BotConfig:
         prefix=prefix,
         intents=intents,
         owner_id=owner_id,
-        debug=debug
+        debug=debug,
+        keywords=keywords
     )
 
 

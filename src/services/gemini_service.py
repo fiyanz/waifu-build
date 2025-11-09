@@ -37,7 +37,7 @@ KURISU_SYSTEM_INSTRUCTION = """
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-def waifu_response(master_prompt: str) -> str:
+def waifu(master_prompt: str) -> str:
     response = client.models.generate_content(
         model="gemini-2.5-flash-lite",
         config=types.GenerateContentConfig(
@@ -46,3 +46,6 @@ def waifu_response(master_prompt: str) -> str:
         contents=master_prompt
     )
     return response.text
+
+def waifu_response():
+    return waifu
