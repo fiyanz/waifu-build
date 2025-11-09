@@ -1,7 +1,7 @@
 from typing import List, Dict, Optional
 
 class ConversationHistory:
-    def __init_(slfe, max_messages:int=20, max_context: int=10):
+    def __init__(self, max_messages:int=20, max_context: int=10):
         self.history: Dict[int, List[str]] = {}
         self.max_messages = max_messages
         self.max_context = max_context

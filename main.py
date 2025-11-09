@@ -40,7 +40,7 @@ async def create_bot(config: BotConfig) -> commands.Bot:
             return  # Ignore messages from bots
 
         logger.debug(f"Pesan diterima dari {message.author}: {message.content}")
-        # print(f"Waifu Response: {waifu_response()}")
+        
         await auto_respond_message(bot, message)
         await bot.process_commands(message)
     return bot

@@ -1,15 +1,14 @@
 import discord
 from typing import List
 import asyncio
+from src.utils.logging_config import logger
 
-def check_waifu_keywords(message: discord.Message, keywords: List[str]) -> bool:
+def check_waifu_keywords(bot, message: discord.Message, keywords: List[str]) -> bool:
     """Check if the message contains any of the waifu keywords."""
     content_lower = message.content.lower()
-    for keyword in keywords:
-        if keyword.lower() in content_lower:
-            return True
-
-    if message.mentions:
+    if any(keyword.lower() in content_lower for keyword in keywords):
+        return True
+    if bot.user in message.mentions:
         return True
     return False
 
@@ -49,28 +48,28 @@ async def auto_respond(keyword: List[str], ai_response=None):
         if message.author.bot:
             return  
 
-        if check_waifu_keywords(message, keywords):
+        # Panggil checker yang sudah diperbaiki
+        if check_waifu_keywords(bot, message, keywords):
             response = None
+            logger.info(f"Trigger terdeteksi dari {message.author}, memanggil AI service...")
+            
             try:
-                if asyncio.iscoroutinefunction(ai_response):
-                    try:
-                        response = await ai_response(message.content)
-                    except TypeError:
-                        response = await ai_response(message)
-                else:
-                    try:
-                        response = ai_response(message.content)
-                    except TypeError:
-                        response = ai_response(message)
-            except Exception:
-                response = None
+                # Tampilkan status "Bot is typing..."
+                async with message.channel.typing():
+                    # waifu_with_context kamu butuh objek 'message', bukan 'message.content'
+                    response = await ai_response(message)
+                            
+            except Exception as e:
+                print(f"Error fatal saat memanggil AI service: {e}")
+                response = "Maaf, logikaku sedikit korslet. Ada error internal."
 
             if response:
                 await message.channel.send(response)
-
+                            
+        # agar command lain (misal /help) tetap berfungsi
         try:
             await bot.process_commands(message)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error(f"Error saat bot.process_commands: {e}")
 
     return on_message
