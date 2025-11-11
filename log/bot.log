@@ -225,3 +225,18 @@ AttributeError: 'str' object has no attribute 'channel'
 2025-11-10 01:30:42,280 - src.utils.logging_config - INFO - Trigger terdeteksi dari aksaya_, memanggil AI service...
 2025-11-10 01:30:43,039 - google_genai.models - INFO - AFC is enabled with max remote calls: 10.
 2025-11-10 01:30:44,377 - httpx - INFO - HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2025-11-09 18:34:08,673 - discord.client - WARNING - PyNaCl is not installed, voice will NOT be supported
+2025-11-09 18:34:08,674 - src.utils.logging_config - INFO - Berhasil memuat cog general.
+2025-11-09 18:34:08,674 - discord.client - INFO - logging in using static token
+2025-11-09 18:34:10,678 - discord.gateway - INFO - Shard ID None has connected to Gateway (Session ID: a63baec40b6822772443f2948c95bb58).
+2025-11-09 18:34:12,691 - src.utils.logging_config - INFO - Logged in as kurisu#2098 (ID: 1147784829249798165)
+2025-11-09 18:34:12,692 - src.utils.logging_config - INFO - ------
+2025-11-09 18:34:36,586 - src.utils.logging_config - INFO - Trigger terdeteksi dari aksaya_, memanggil AI service...
+2025-11-09 18:34:36,959 - google_genai.models - INFO - AFC is enabled with max remote calls: 10.
+2025-11-09 18:34:38,595 - httpx - INFO - HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2025-11-11 11:20:12,864 - discord.client - WARNING - PyNaCl is not installed, voice will NOT be supported
+2025-11-11 11:20:12,865 - src.utils.logging_config - INFO - Berhasil memuat cog general.
+2025-11-11 11:20:12,865 - discord.client - INFO - logging in using static token
+2025-11-11 11:20:14,660 - discord.gateway - INFO - Shard ID None has connected to Gateway (Session ID: 9003578475d1e0602669119139dbc674).
+2025-11-11 11:20:16,673 - src.utils.logging_config - INFO - Logged in as kurisu#2098 (ID: 1147784829249798165)
+2025-11-11 11:20:16,673 - src.utils.logging_config - INFO - ------
