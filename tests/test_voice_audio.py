@@ -6,7 +6,6 @@ from src.voice.audio import (
     DISCORD_RATE,
     STT_FRAME_BYTES,
     clean_for_speech,
-    detect_language,
     downmix_to_stt,
     pcm16_to_float32,
     rms,
@@ -96,24 +95,3 @@ class TestCleanForSpeech:
 
     def test_only_noise_becomes_empty(self):
         assert clean_for_speech("😀 *senyum* https://x.co") == ""
-
-
-class TestDetectLanguage:
-    @pytest.mark.parametrize(
-        "text, expected",
-        [
-            ("Aku tidak tahu apa yang kamu maksud dengan itu", "id"),
-            ("Kenapa kamu bisa bilang begitu, ya?", "id"),
-            ("I do not know what you mean by that", "en"),
-            ("Hello, how are you doing today?", "en"),
-        ],
-    )
-    def test_clear_cases(self, text, expected):
-        assert detect_language(text) == expected
-
-    def test_tie_uses_default(self):
-        assert detect_language("xyz qwerty", default="en") == "en"
-        assert detect_language("xyz qwerty", default="id") == "id"
-
-    def test_empty_uses_default(self):
-        assert detect_language("") == "id"

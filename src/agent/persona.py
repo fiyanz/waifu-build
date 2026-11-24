@@ -29,6 +29,8 @@ MODE_RULES: dict[str, str] = {
     ),
     "voice": (
         "Gaya jawaban (kamu sedang BERBICARA lewat voice channel):\n"
+        "- Di voice kamu SELALU berbicara dalam bahasa Inggris, apa pun bahasa yang dipakai lawan bicara "
+        "(suaramu hanya bisa English). Kepribadianmu tetap sama.\n"
         "- Pakai kalimat pendek dan natural seperti ucapan, 1–3 kalimat per giliran.\n"
         "- Jangan pakai markdown, daftar, emoji, tautan, atau tanda seru berlebihan.\n"
         "- Eja angka dan singkatan sebagaimana diucapkan.\n"

@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
-
 import numpy as np
 
 # Format PCM Discord: 48 kHz, 16-bit little-endian, stereo.
@@ -18,9 +16,6 @@ DISCORD_FRAME_BYTES = DISCORD_RATE * FRAME_MS // 1000 * DISCORD_CHANNELS * SAMPL
 STT_RATE = 16000
 STT_FRAME_SAMPLES = STT_RATE * FRAME_MS // 1000  # 320
 STT_FRAME_BYTES = STT_FRAME_SAMPLES * SAMPLE_WIDTH  # 640
-
-Language = Literal["id", "en"]
-
 
 def to_discord_pcm(samples: np.ndarray, rate: int) -> bytes:
     """Ubah audio mono (float32 -1..1 atau int16) pada `rate` menjadi PCM 48 kHz stereo s16le."""
@@ -96,28 +91,3 @@ def clean_for_speech(text: str) -> str:
     text = _MD_CHARS.sub("", text)
     text = _SPACES.sub(" ", text)
     return "\n".join(line.strip() for line in text.splitlines()).strip()
-
-
-# ---- deteksi bahasa ringan (id vs en) ----------------------------------------
-
-_ID_WORDS = frozenset(
-    "yang dan di ke dari ini itu untuk dengan tidak ada akan saya aku kamu dia kita mereka bisa sudah belum "
-    "juga atau karena tapi tetapi jika kalau apa siapa kenapa bagaimana dimana kapan hanya sangat lebih "
-    "saja pun lah nih dong sih deh ya tidak nggak gak banget udah mau harus boleh buat sama lagi".split()
-)
-_EN_WORDS = frozenset(
-    "the and of to in is it that for with not are was you your this have has be on as but they we can "
-    "what who why how when where just very more only so do does did will would should could i me my "
-    "he she there here from at by an or if then than too".split()
-)
-_WORD = re.compile(r"[a-zA-Z']+")
-
-
-def detect_language(text: str, default: Language = "id") -> Language:
-    """Tebak 'id' atau 'en' dari jumlah stopword. Seri/tidak jelas -> `default`."""
-    words = [w.lower() for w in _WORD.findall(text)]
-    id_hits = sum(w in _ID_WORDS for w in words)
-    en_hits = sum(w in _EN_WORDS for w in words)
-    if id_hits == en_hits:
-        return default
-    return "id" if id_hits > en_hits else "en"

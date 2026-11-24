@@ -122,52 +122,24 @@ def chat_message(voice_channel_id=None, content="hai kurisu"):
     )
 
 
-class TestChatVoiceIntegration:
-    def _cog(self, persona, session, provider=None):
+class TestTextChatNeverSpeaks:
+    """Mengetik di chat dijawab teks saja, walau penulisnya sedang berada di voice channel bot."""
+
+    def _cog(self, persona, provider=None):
         settings = Settings(discord_token="t", keywords=("kurisu",), chat_cooldown_seconds=0)
         bot = MagicMock()
         bot.user = NS(id=999)
         agent = Agent(provider or FakeProvider(["balasan"]), persona, ConversationHistory())
-        return ChatCog(bot, agent, settings, voice_lookup=lambda gid: session), agent
+        return ChatCog(bot, agent, settings)
 
-    async def test_user_in_bots_voice_channel_hears_reply_in_voice_mode(self, persona):
-        session = NS(channel=NS(id=500), speak_reply=AsyncMock())
+    @pytest.mark.parametrize("voice_channel_id", [500, 777, None])
+    async def test_reply_is_text_mode_and_not_spoken(self, persona, voice_channel_id):
         provider = FakeProvider(["balasan"])
-        cog, _ = self._cog(persona, session, provider)
-        await cog.on_message(chat_message(voice_channel_id=500))
-        await asyncio.gather(*cog._speech_tasks)
-
-        session.speak_reply.assert_awaited_once_with("balasan")
-        assert "BERBICARA" in provider.calls[0]["messages"][0]["content"]  # prompt mode suara
-
-    async def test_user_in_other_voice_channel_gets_text_only(self, persona):
-        session = NS(channel=NS(id=500), speak_reply=AsyncMock())
-        provider = FakeProvider(["balasan"])
-        cog, _ = self._cog(persona, session, provider)
-        await cog.on_message(chat_message(voice_channel_id=777))
-        assert not cog._speech_tasks
-        session.speak_reply.assert_not_awaited()
-        assert "BERBICARA" not in provider.calls[0]["messages"][0]["content"]
-
-    async def test_user_not_in_voice_gets_text_only(self, persona):
-        session = NS(channel=NS(id=500), speak_reply=AsyncMock())
-        cog, _ = self._cog(persona, session)
-        await cog.on_message(chat_message(voice_channel_id=None))
-        session.speak_reply.assert_not_awaited()
-
-    async def test_error_reply_is_not_spoken(self, persona):
-        from src.llm.types import LLMError
-        session = NS(channel=NS(id=500), speak_reply=AsyncMock())
-        cog, _ = self._cog(persona, session, FakeProvider([LLMError("x")]))
-        await cog.on_message(chat_message(voice_channel_id=500))
-        assert not cog._speech_tasks
-
-    async def test_text_still_posted_when_speaking(self, persona):
-        session = NS(channel=NS(id=500), speak_reply=AsyncMock())
-        cog, _ = self._cog(persona, session)
-        msg = chat_message(voice_channel_id=500)
+        cog = self._cog(persona, provider)
+        msg = chat_message(voice_channel_id=voice_channel_id)
         await cog.on_message(msg)
         msg.reply.assert_awaited_once()
+        assert "BERBICARA" not in provider.calls[0]["messages"][0]["content"]  # bukan prompt mode suara
 
 
 class TestReminderVoice:
@@ -179,17 +151,11 @@ class TestReminderVoice:
         bot.get_channel.return_value = NS(send=AsyncMock())
         return RemindersCog(bot, MagicMock(), voice_lookup=lambda gid: session), bot
 
-    async def test_voice_reminder_is_spoken_with_matching_language(self):
-        session = NS(say=AsyncMock())
-        cog, _ = self._cog(session)
-        await cog.deliver(self._reminder("voice"))
-        session.say.assert_awaited_once_with("Pengingat: minum obat")
-
-    async def test_english_reminder_prefix(self):
+    async def test_voice_reminder_is_spoken_in_english(self):
         session = NS(say=AsyncMock())
         cog, _ = self._cog(session)
         await cog.deliver(self._reminder("voice", "take the medicine with water"))
-        assert session.say.await_args.args[0].startswith("Reminder:")
+        session.say.assert_awaited_once_with("Reminder: take the medicine with water")
 
     async def test_text_reminder_is_not_spoken(self):
         session = NS(say=AsyncMock())

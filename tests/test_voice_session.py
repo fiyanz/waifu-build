@@ -113,7 +113,7 @@ async def test_unexpected_error_does_not_crash_session():
 
 async def test_language_hint_is_sticky_and_redetected_periodically():
     stt = FakeSTT([Transcript("x", "en", 1.0)])
-    session, _ = make_session(stt=stt)
+    session, _ = make_session(stt=stt, stt_language="auto")
     for _ in range(6):
         await session._handle(user(), PCM)
     # ujaran 1: tanpa hint; 2-4: 'en'; ujaran 5: deteksi ulang (count=4); 6: 'en'
@@ -122,7 +122,7 @@ async def test_language_hint_is_sticky_and_redetected_periodically():
 
 async def test_language_hint_is_per_user():
     stt = FakeSTT([Transcript("x", "en", 1.0)])
-    session, _ = make_session(stt=stt)
+    session, _ = make_session(stt=stt, stt_language="auto")
     await session._handle(user(1), PCM)
     await session._handle(user(2), PCM)
     assert stt.calls == [None, None]
@@ -186,7 +186,7 @@ async def test_new_utterance_supersedes_pending_response():
 
 async def test_low_confidence_language_is_not_made_sticky():
     stt = FakeSTT([Transcript("halo", "en", 1.0, confident=False)])
-    session, _ = make_session(stt=stt)
+    session, _ = make_session(stt=stt, stt_language="auto")
     for _ in range(3):
         await session._handle(user(), PCM)
     assert stt.calls == [None, None, None]  # selalu deteksi ulang, tidak dikunci ke 'en'
@@ -289,3 +289,11 @@ class TestManager:
 
     async def test_get_none_guild(self):
         assert self._manager().get(None) is None
+
+
+async def test_default_stt_language_is_english_without_detection():
+    stt = FakeSTT([Transcript("hi", "en", 1.0)])
+    session, _ = make_session(stt=stt)  # stt_language bawaan
+    for _ in range(3):
+        await session._handle(user(), PCM)
+    assert stt.calls == ["en", "en", "en"]

@@ -223,9 +223,6 @@ class VoiceSession:
         for sentence in split_sentences(text[:MAX_SPOKEN_REPLY_CHARS]):
             await self._speak_sentence(sentence)
 
-    async def speak_reply(self, text: str) -> None:
-        """Ucapkan balasan chat teks (dipotong agar tidak membacakan esai)."""
-        await self.say(text)
 
 
 class VoiceManager:

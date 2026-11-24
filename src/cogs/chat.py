@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import time
 from typing import Awaitable, Callable, Optional
 
@@ -14,7 +13,6 @@ from src.config import Settings
 from src.llm.types import LLMError
 from src.utils.logging_config import logger, preview, where, who
 from src.utils.text import contains_keyword, is_join_request, split_message
-from src.voice.session import VoiceSession
 
 
 class ChatCog(commands.Cog):
@@ -23,29 +21,16 @@ class ChatCog(commands.Cog):
         bot: commands.Bot,
         agent: Agent,
         settings: Settings,
-        voice_lookup: Optional[Callable[[Optional[int]], Optional[VoiceSession]]] = None,
         voice_join: Optional[Callable[[discord.Member], Awaitable[str]]] = None,
     ):
         self.bot = bot
         self.agent = agent
         self.settings = settings
-        self._voice_lookup = voice_lookup
         self._voice_join = voice_join
         self._last_reply_at: dict[int, float] = {}
         # (channel_id, user_id) -> waktu bot terakhir membalas orang itu di channel itu
         self._conversations: dict[tuple[int, int], float] = {}
         self._clock: Callable[[], float] = time.monotonic
-        self._speech_tasks: set[asyncio.Task] = set()
-
-    def _voice_session_for(self, message: discord.Message) -> Optional[VoiceSession]:
-        """Sesi voice aktif bila penulis pesan sedang berada di voice channel yang sama dengan bot."""
-        if self._voice_lookup is None or message.guild is None:
-            return None
-        session = self._voice_lookup(message.guild.id)
-        voice = getattr(message.author, "voice", None)
-        if session is None or voice is None or voice.channel is None:
-            return None
-        return session if voice.channel.id == session.channel.id else None
 
     def trigger_reason(self, message: discord.Message) -> Optional[str]:
         """Alasan bot menjawab pesan ini ("mention", "keyword", "reply", "lanjutan"), atau None."""
@@ -128,14 +113,12 @@ class ChatCog(commands.Cog):
             await message.reply(reply, mention_author=False)
             return
 
-        voice_session = self._voice_session_for(message)
         turn = Turn(
             channel_id=message.channel.id,
             author_id=message.author.id,
             author_name=message.author.display_name,
             text=message.clean_content,
-            # Jawaban yang akan diucapkan harus singkat dan tanpa markdown.
-            mode="voice" if voice_session else "text",
+            mode="text",  # chat teks selalu dijawab dengan teks; suara hanya untuk percakapan voice
             is_trusted=self.settings.is_trusted(message.author.id),
             guild_id=message.guild.id if message.guild else None,
         )
@@ -169,8 +152,3 @@ class ChatCog(commands.Cog):
         await message.reply(first, mention_author=False)
         for chunk in rest:
             await message.channel.send(chunk)
-
-        if voice_session is not None and reply != self.agent.persona.error_reply:
-            task = asyncio.create_task(voice_session.speak_reply(reply))
-            self._speech_tasks.add(task)
-            task.add_done_callback(self._speech_tasks.discard)

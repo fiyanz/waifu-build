@@ -48,19 +48,9 @@ class Settings:
 
     # Voice
     models_dir: Path = Path("models")
-    stt_language: str = "auto"  # "auto" (deteksi) | "id" | "en" (paksa; paling andal untuk satu bahasa)
-    voice_default_language: str = "en"  # "id" | "en": bahasa bila deteksi ambigu
-    tts_en_engine: str = "kokoro"  # "kokoro" (natural, lebih berat) | "piper" (cepat)
+    stt_language: str = "en"  # "en" | "id" (dikunci, tanpa deteksi: paling cepat dan andal) | "auto" (deteksi tiap ujaran)
     kokoro_voice: str = "af_heart"
     kokoro_threads: int = 4  # 16 thread (bawaan) justru lebih lambat di CPU hybrid
-    piper_voice_id: str = "id_ID-news_tts-medium"
-    piper_voice_en: str = "en_US-lessac-medium"
-    # Penala "kehidupan" suara Piper. pitch > 1 = lebih tinggi (tempo tetap); speed > 1 = lebih cepat;
-    # noise_scale/noise_w = variasi nada dan ritme (lebih tinggi = lebih ekspresif, terlalu tinggi = bergetar).
-    piper_pitch: float = 1.0
-    piper_speed: float = 1.0
-    piper_noise_scale: float = 0.667
-    piper_noise_w: float = 0.8
     kokoro_speed: float = 1.0
     whisper_model: str = "base"  # small ~3x lebih lambat di CPU ini (RTF 0,7-0,9)
     stt_threads: int = 4
@@ -175,17 +165,9 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
         ),
         data_dir=Path(env.get("DATA_DIR", "data")),
         models_dir=Path(env.get("MODELS_DIR", "models")),
-        stt_language=_choice("STT_LANGUAGE", env.get("STT_LANGUAGE"), ("auto", "id", "en"), "auto"),
-        voice_default_language=_choice("VOICE_DEFAULT_LANGUAGE", env.get("VOICE_DEFAULT_LANGUAGE"), ("id", "en"), "en"),
-        tts_en_engine=_choice("TTS_EN_ENGINE", env.get("TTS_EN_ENGINE"), ("kokoro", "piper"), "kokoro"),
+        stt_language=_choice("STT_LANGUAGE", env.get("STT_LANGUAGE"), ("auto", "id", "en"), "en"),
         kokoro_voice=env.get("KOKORO_VOICE", "").strip() or "af_heart",
         kokoro_threads=_parse_int("KOKORO_THREADS", env.get("KOKORO_THREADS")) or 4,
-        piper_voice_id=env.get("PIPER_VOICE_ID", "").strip() or "id_ID-news_tts-medium",
-        piper_voice_en=env.get("PIPER_VOICE_EN", "").strip() or "en_US-lessac-medium",
-        piper_pitch=_parse_float("PIPER_PITCH", env.get("PIPER_PITCH"), 1.0),
-        piper_speed=_parse_float("PIPER_SPEED", env.get("PIPER_SPEED"), 1.0),
-        piper_noise_scale=_parse_float("PIPER_NOISE_SCALE", env.get("PIPER_NOISE_SCALE"), 0.667),
-        piper_noise_w=_parse_float("PIPER_NOISE_W", env.get("PIPER_NOISE_W"), 0.8),
         kokoro_speed=_parse_float("KOKORO_SPEED", env.get("KOKORO_SPEED"), 1.0),
         whisper_model=env.get("WHISPER_MODEL", "").strip() or "base",
         stt_threads=_parse_int("STT_THREADS", env.get("STT_THREADS")) or 4,

@@ -1,11 +1,10 @@
 """Unduh model suara ke folder models/ (idempoten: file yang sudah ada dilewati).
 
     uv run python scripts/download_models.py            # semua
-    uv run python scripts/download_models.py kokoro piper whisper
+    uv run python scripts/download_models.py kokoro whisper
 
 Model:
   kokoro   TTS English (Kokoro v1.0 int8, ~90MB)        lisensi Apache-2.0
-  piper    TTS Indonesia (id_ID-news_tts-medium, ~60MB)  suara non-komersial
   whisper  STT faster-whisper (ukuran dari WHISPER_MODEL, bawaan "base")
 """
 
@@ -19,16 +18,11 @@ from pathlib import Path
 MODELS_DIR = Path(os.getenv("MODELS_DIR", "models"))
 
 KOKORO_BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
-PIPER_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/id/id_ID/news_tts/medium"
 
 FILES = {
     "kokoro": [
         (f"{KOKORO_BASE}/kokoro-v1.0.int8.onnx", MODELS_DIR / "kokoro" / "kokoro-v1.0.int8.onnx"),
         (f"{KOKORO_BASE}/voices-v1.0.bin", MODELS_DIR / "kokoro" / "voices-v1.0.bin"),
-    ],
-    "piper": [
-        (f"{PIPER_BASE}/id_ID-news_tts-medium.onnx", MODELS_DIR / "piper" / "id_ID-news_tts-medium.onnx"),
-        (f"{PIPER_BASE}/id_ID-news_tts-medium.onnx.json", MODELS_DIR / "piper" / "id_ID-news_tts-medium.onnx.json"),
     ],
 }
 
@@ -61,8 +55,8 @@ def download_whisper() -> None:
 
 
 def main(targets: list[str]) -> int:
-    targets = targets or ["kokoro", "piper", "whisper"]
-    unknown = [t for t in targets if t not in ("kokoro", "piper", "whisper")]
+    targets = targets or ["kokoro", "whisper"]
+    unknown = [t for t in targets if t not in ("kokoro", "whisper")]
     if unknown:
         print(f"Target tidak dikenal: {unknown}")
         return 2

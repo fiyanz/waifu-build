@@ -10,7 +10,6 @@ from discord.ext import commands
 from src.agent.reminders import ReminderScheduler
 from src.memory.store import MemoryStore, Reminder
 from src.utils.logging_config import logger
-from src.voice.audio import detect_language
 from src.voice.session import VoiceSession
 
 
@@ -50,5 +49,5 @@ class RemindersCog(commands.Cog):
         if reminder.mode == "voice" and self._voice_lookup is not None:
             session = self._voice_lookup(reminder.guild_id)
             if session is not None:
-                prefix = "Pengingat" if detect_language(reminder.text) == "id" else "Reminder"
+                prefix = "Reminder"
                 await session.say(f"{prefix}: {reminder.text}")

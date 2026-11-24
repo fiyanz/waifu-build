@@ -24,7 +24,7 @@ Bot Discord berkepribadian agent: mengobrol lewat teks dan voice, otaknya model 
 |---|---|---|---|
 | 1 | Voice berbentuk cascaded STT → LLM → TTS | Speech-to-speech native; hybrid bertahap | Bisa memakai model chat OpenRouter apa saja, persona dan tools mudah dikontrol, tiap bagian bisa diganti. Latensi ~2,5–4 dtk (perlu diukur). |
 | 2 | Dwibahasa Indonesia + English | Indonesia saja | English membuka TTS lokal yang jauh lebih natural. |
-| 3 | TTS lokal: **Kokoro** (en) + **Piper** (id) | OpenRouter TTS; Edge-TTS | Kokoro tidak mendukung Indonesia, Piper mendukung. Tanpa GPU, tidak ada TTS lokal yang setara ElevenLabs untuk Indonesia. Lisensi suara Piper Indonesia non-komersial (aman untuk pemakaian pribadi). |
+| 3 | TTS lokal: **Kokoro** (en). Piper/Indonesia dihapus (suara datar dan tercampur) | OpenRouter TTS; Edge-TTS | Kokoro tidak mendukung Indonesia, Piper mendukung. Tanpa GPU, tidak ada TTS lokal yang setara ElevenLabs untuk Indonesia. Lisensi suara Piper Indonesia non-komersial (aman untuk pemakaian pribadi). |
 | 4 | STT lokal: **faster-whisper** (base/small, int8) | OpenRouter STT | Gratis dan privat. Risiko: CPU terpakai dan latensi naik. |
 | 5 | Agent penuh dengan tools: memori, cari web, reminder, aksi Discord + kontrol voice | Persona saja; persona + memori | Pilihan pemilik proyek. Konsekuensinya, keamanan tool wajib dirancang (bagian 6). |
 | 6 | Satu proses (modular monolith) | Worker voice terpisah | Paling sederhana. Interface STT/TTS dibuat bersih supaya bisa dipisah nanti bila event-loop lag terbukti. |
@@ -49,7 +49,7 @@ Discord ──► cogs/ (chat, voice, general)
               └──► memory/store      (SQLite)
 
 Voice masuk:  voice/receiver → vad → stt ──► agent/loop
-Voice keluar: agent/loop ──► kalimat ──► voice/tts (Kokoro en | Piper id) ──► player
+Voice keluar: agent/loop ──► kalimat ──► voice/tts (Kokoro en) ──► player
 ```
 
 Struktur target:
@@ -77,7 +77,7 @@ spikes/                # eksperimen sekali pakai, tidak dipakai bot
 4. **Barge-in**: bila user mulai bicara saat bot berbicara, playback dihentikan dan antrean dibatalkan.
 5. Filler singkat ("hmm...") bila tool call memakan waktu.
 
-**Router TTS per bahasa**: kalimat English → Kokoro, kalimat Indonesia → Piper. Kalimat campuran dipecah per kalimat. Interface `TTSProvider` memudahkan ganti mesin.
+**TTS English saja (Kokoro)**: versi awal memakai router per bahasa (English → Kokoro, Indonesia → Piper), tetapi suara Indonesia datar dan berganti-ganti dengan English dalam satu jawaban, sehingga dihapus. Voice selalu English; chat teks tetap dwibahasa. Interface `TTSEngine` memudahkan ganti mesin.
 
 Kualitas yang realistis: Indonesia terdengar lebih datar daripada English. Rasa manusiawi dikejar lewat latensi rendah, kalimat pendek, barge-in, dan persona.
 

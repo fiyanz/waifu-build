@@ -135,5 +135,6 @@ class WhisperSTT:
 
 def build_stt(settings: Settings) -> WhisperSTT:
     return WhisperSTT(
-        settings.whisper_model, settings.models_dir, settings.stt_threads, settings.voice_default_language
+        settings.whisper_model, settings.models_dir, settings.stt_threads,
+        settings.stt_language if settings.stt_language != "auto" else "en",
     )
