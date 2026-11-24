@@ -1,26 +1,30 @@
 [project]
 name = "waifu-build"
 version = "0.1.0"
-description = "Add your description here"
+description = "Bot Discord berkepribadian agent: OpenRouter + voice lokal"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "annotated-types==0.6.0",
-    "certifi==2024.2.2",
-    "cffi==1.16.0",
-    "characterai==1.0.1",
-    "charset-normalizer==3.3.2",
-    "curl-cffi==0.6.3",
-    "discord-py>=2.6.4",
-    "google-genai>=1.46.0",
-    "idna==3.7",
+    "aiosqlite>=0.22.1",
+    "davey>=0.1.6,<0.2",
+    "discord-ext-voice-recv>=0.5.2a179",
+    "discord-py[voice]>=2.7",
+    "faster-whisper>=1.2.1",
+    "kokoro-onnx>=0.6.1",
+    "numpy>=2.5.5",
     "openai>=2.7.1",
-    "pycparser==2.22",
-    "pydantic==2.7.1",
-    "pydantic-core==2.18.2",
-    "python-dotenv==1.0.1",
-    "requests==2.31.0",
-    "speechrecognition==3.10.3",
-    "typing-extensions==4.11.0",
-    "urllib3==2.2.1",
+    "piper-tts>=1.8.0",
+    "python-dotenv>=1.0.1",
+    "webrtcvad-wheels>=2.0.14.post1",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]

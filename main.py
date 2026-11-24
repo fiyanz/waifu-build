@@ -1,68 +1,84 @@
-import discord
 import asyncio
+from typing import Tuple
 
+import discord
 from discord.ext import commands
 
-from src.services.history_service import ConversationHistory
-from src.services.gemini_service import create_waifu_service
-from src.utils.config import load_config, create_intents, BotConfig
-from src.utils.waifu_responder import auto_respond
-from src.utils.logging_config import logger
+from src.agent.loop import Agent
+from src.agent.persona import load_persona
+from src.agent.tools import build_default_registry
+from src.cogs.chat import ChatCog
+from src.cogs.reminders import RemindersCog
+from src.cogs.voice import VoiceCog
+from src.config import Settings, create_intents, load_settings
+from src.discord_actions import DiscordActions
+from src.llm.openrouter import OpenRouterProvider
+from src.memory.history import ConversationHistory
+from src.memory.store import MemoryStore
+from src.utils.logging_config import logger, setup_logging
 
-async def create_bot(config: BotConfig) -> commands.Bot:
-    """
-    Pure function: Create and configure a Discord bot instance.
-    """
-    intents = create_intents(config)
+
+async def create_bot(settings: Settings) -> Tuple[commands.Bot, Agent, MemoryStore]:
+    """Rakit bot beserta semua dependensinya."""
     bot = commands.Bot(
-        command_prefix=config.prefix, 
-        intents=intents,
-        help_command=None
+        command_prefix=settings.prefix,
+        intents=create_intents(),
+        help_command=None,
+        # Cegah keluaran model memicu @everyone/@role/@user.
+        allowed_mentions=discord.AllowedMentions.none(),
     )
 
-    history_service = ConversationHistory()
-    waifu_service = create_waifu_service(history_service)
-
-    auto_respond_message = await auto_respond(
-        keyword=config.keywords,
-        ai_response=waifu_service["waifu_with_context"]
+    persona = load_persona(settings.persona, settings.personas_dir)
+    store = await MemoryStore(settings.data_dir / "waifu.db").open()
+    provider = OpenRouterProvider(
+        api_key=settings.openrouter_api_key,
+        model=settings.openrouter_model,
+        base_url=settings.openrouter_base_url,
+        temperature=settings.temperature,
+        max_tokens=settings.max_tokens,
+    )
+    history = ConversationHistory(
+        max_messages=settings.history_max_messages,
+        max_context=settings.history_context_messages,
+    )
+    services: dict = {}
+    agent = Agent(
+        provider,
+        persona,
+        history,
+        store=store,
+        tools=build_default_registry(discord_actions=True),
+        summary_model=settings.openrouter_summary_model,
+        history_load_limit=settings.history_max_messages,
+        services=services,
     )
 
     @bot.event
     async def on_ready():
-        logger.info(f'Logged in as {bot.user} (ID: {bot.user.id})')
-        logger.info('------')
-    
-    @bot.event
-    async def on_message(message: discord.Message):
+        logger.info("Login sebagai %s (ID: %s), persona: %s", bot.user, bot.user.id, persona.name)
 
-        if message.author.bot:
-            return  # Ignore messages from bots
+    await bot.load_extension("src.cogs.general")
+    voice_cog = VoiceCog(bot, agent, settings)
+    services["discord"] = DiscordActions(bot, voice_cog)
+    await bot.add_cog(voice_cog)
+    await bot.add_cog(ChatCog(bot, agent, settings, voice_lookup=voice_cog.session_for))
+    await bot.add_cog(RemindersCog(bot, store, voice_lookup=voice_cog.session_for))
+    return bot, agent, store
 
-        logger.debug(f"Pesan diterima dari {message.author}: {message.content}")
-        
-        await auto_respond_message(bot, message)
-        await bot.process_commands(message)
-    return bot
-
-async def load_command(bot: commands.Bot) -> None:
-    """
-    Load commands into the bot instance.
-    """
-    try:
-        await bot.load_extension("src.commands.general")
-        logger.info("Berhasil memuat cog general.")
-    
-    except Exception as e:
-        logger.error(f"Gagal memuat cog general: {e}")
 
 async def main():
-    config = load_config()
-    bot = await create_bot(config)
+    settings = load_settings()
+    setup_logging(settings.debug)
+    logger.debug("Settings: %s", settings.redacted())
 
-    await load_command(bot)
+    bot, agent, store = await create_bot(settings)
+    try:
+        async with bot:
+            await bot.start(settings.discord_token)
+    finally:
+        await agent.aclose()
+        await store.close()
 
-    await bot.start(config.token)
 
 if __name__ == "__main__":
     asyncio.run(main())
