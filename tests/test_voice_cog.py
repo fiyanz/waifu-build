@@ -72,7 +72,7 @@ class TestVoiceCog:
         cog, _ = make_voice_cog(persona)
         ctx = make_ctx()
         await cog.leave.callback(cog, ctx)
-        assert "tidak di voice" in reply_text(ctx)
+        assert "nggak lagi di voice" in reply_text(ctx)
 
     async def test_say_is_owner_only(self, persona):
         cog, _ = make_voice_cog(persona)
@@ -202,3 +202,17 @@ class TestReminderVoice:
         await cog.deliver(self._reminder("text", "@everyone halo"))
         mentions = bot.get_channel.return_value.send.await_args.kwargs["allowed_mentions"]
         assert mentions.everyone is False and [u.id for u in mentions.users] == [1]
+
+
+class TestJoinMember:
+    async def test_member_not_in_voice(self, persona):
+        cog, _ = make_voice_cog(persona)
+        reply = await cog.join_member(NS(id=1, voice=None))
+        assert "Masuk voice channel dulu" in reply
+
+    async def test_already_in_same_channel(self, persona):
+        cog, _ = make_voice_cog(persona)
+        channel = NS(id=7, name="Lounge", guild=NS(id=9))
+        cog._manager = NS(get=lambda gid: NS(channel=channel))
+        reply = await cog.join_member(NS(id=1, voice=NS(channel=channel)))
+        assert "sudah di **Lounge**" in reply

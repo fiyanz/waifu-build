@@ -10,7 +10,7 @@ from discord.ext import commands
 
 from src.agent.loop import Agent
 from src.config import Settings
-from src.utils.logging_config import logger
+from src.utils.logging_config import logger, where, who
 from src.voice.session import VoiceManager, VoiceSession
 from src.voice.stt import build_stt
 from src.voice.tts import build_tts_router
@@ -58,45 +58,57 @@ class VoiceCog(commands.Cog):
             self._manager.stt.close()
 
     # ---- perintah ---------------------------------------------------------------
+    async def join_member(self, member: discord.Member) -> str:
+        """Masuk ke voice channel tempat `member` berada. Mengembalikan teks balasan untuk pengguna.
+
+        Dipakai bersama oleh `!join` dan permintaan bahasa alami ("kurisu join vc").
+        """
+        voice = getattr(member, "voice", None)
+        if voice is None or voice.channel is None:
+            return "Masuk voice channel dulu, baru panggil aku."
+        guild = getattr(voice.channel, "guild", None)
+        existing = self.session_for(getattr(guild, "id", None))
+        if existing is not None and existing.channel.id == voice.channel.id:
+            return f"Aku sudah di **{existing.channel.name}**."
+        logger.info("Permintaan join oleh %s | %s", who(member), where(guild, voice.channel))
+        try:
+            session = await self.join_channel(voice.channel)
+        except FileNotFoundError:
+            logger.exception("Model suara belum diunduh")
+            return f"Model suaranya belum diunduh. Jalankan `{MODELS_HINT}` dulu."
+        except Exception:
+            logger.exception("Gagal join voice")
+            return "Hmph, aku nggak bisa masuk ke channel itu."
+        return f"Oke, aku di **{session.channel.name}**."
+
     @commands.command(name="join")
     @commands.guild_only()
     async def join(self, ctx: commands.Context) -> None:
-        voice = getattr(ctx.author, "voice", None)
-        if voice is None or voice.channel is None:
-            await ctx.reply("Masuk ke voice channel dulu, baru panggil aku.", mention_author=False)
-            return
-        try:
-            async with ctx.typing():
-                session = await self.join_channel(voice.channel)
-        except FileNotFoundError:
-            logger.exception("Model suara belum diunduh")
-            await ctx.reply(f"Model suara belum diunduh. Jalankan `{MODELS_HINT}` lalu coba lagi.", mention_author=False)
-            return
-        except Exception:
-            logger.exception("Gagal join voice")
-            await ctx.reply("Aku gagal masuk ke voice channel itu.", mention_author=False)
-            return
-        await ctx.reply(f"Aku masuk ke **{session.channel.name}**. Silakan bicara.", mention_author=False)
+        async with ctx.typing():
+            reply = await self.join_member(ctx.author)
+        await ctx.reply(reply, mention_author=False)
 
     @commands.command(name="leave")
     @commands.guild_only()
     async def leave(self, ctx: commands.Context) -> None:
         if self._manager and await self._manager.leave(ctx.guild.id):
-            await ctx.reply("Aku keluar dari voice channel.", mention_author=False)
+            logger.info("!leave oleh %s | server=%s(%s)", who(ctx.author), ctx.guild.name, ctx.guild.id)
+            await ctx.reply("Ya sudah, aku keluar.", mention_author=False)
         else:
-            await ctx.reply("Aku sedang tidak di voice channel mana pun.", mention_author=False)
+            await ctx.reply("Aku kan nggak lagi di voice channel.", mention_author=False)
 
     @commands.command(name="say")
     @commands.guild_only()
     async def say(self, ctx: commands.Context, *, text: str) -> None:
         # Hanya pemilik: kalau terbuka, siapa pun bisa membuat bot mengucapkan kalimat apa saja.
         if ctx.author.id != self.settings.owner_id:
-            await ctx.reply("Perintah ini hanya untuk pemilik bot.", mention_author=False)
+            await ctx.reply("Itu cuma boleh dipakai pemilik bot.", mention_author=False)
             return
         session = self.session_for(ctx.guild.id)
         if session is None:
-            await ctx.reply("Aku belum ada di voice channel. Pakai `join` dulu.", mention_author=False)
+            await ctx.reply("Aku belum di voice channel. Pakai `!join` dulu.", mention_author=False)
             return
+        logger.info("!say oleh %s | %s", who(ctx.author), where(ctx.guild, session.channel))
         await session.say(text)
 
     # ---- otomatis ---------------------------------------------------------------
@@ -111,5 +123,5 @@ class VoiceCog(commands.Cog):
         channel = session.channel
         if before.channel is not None and before.channel.id == channel.id:
             if not any(not m.bot for m in channel.members):
-                logger.info("Voice channel kosong, keluar otomatis")
+                logger.info("Voice channel kosong, keluar otomatis | %s", where(member.guild, channel))
                 await self._manager.leave(member.guild.id)

@@ -37,8 +37,18 @@ class DaveDecryptor:
     def decrypt_rtcp(self, data: bytes) -> bytes:
         return self._inner.decrypt_rtcp(data)
 
+    @staticmethod
+    def _strip_padding(packet, data: bytes) -> bytes:
+        """Buang padding RTP. Discord memakainya (terbukti: frame DAVE berakhir `...fafa01`), tetapi
+        discord-ext-voice-recv tidak membuangnya, sehingga penanda DAVE (0xFAFA) tidak di ujung frame."""
+        if getattr(packet, "padding", False) and data:
+            pad = data[-1]
+            if 0 < pad <= len(data):
+                return data[:-pad]
+        return data
+
     def decrypt_rtp(self, packet) -> bytes:
-        data = self._inner.decrypt_rtp(packet)
+        data = self._strip_padding(packet, self._inner.decrypt_rtp(packet))
         if data == OPUS_SILENCE:
             return data  # frame hening Opus tidak dienkripsi
 
@@ -62,7 +72,13 @@ class DaveDecryptor:
             if session.can_passthrough(user_id):
                 self.passthrough += 1
                 return data  # masa transisi: user belum mengenkripsi
-            self._drop(f"dekripsi DAVE gagal: {type(exc).__name__}")
+            # Penanda DAVE: frame terenkripsi berakhir dengan 0xFAFA. Tanpa penanda berarti frame ini
+            # memang tidak dienkripsi pengirimnya; dengan penanda berarti kunci/epoch tidak cocok.
+            marker = data.endswith(b"\xfa\xfa")
+            self._drop(
+                f"dekripsi DAVE gagal: {type(exc).__name__}: {exc} | len={len(data)} "
+                f"penanda_dave={marker} epoch={getattr(session, 'epoch', '?')} ujung={data[-4:].hex()}"
+            )
         self.decrypted += 1
         return result
 

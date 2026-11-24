@@ -61,3 +61,44 @@ class TestSplitSentences:
 
     def test_no_terminal_punctuation(self):
         assert split_sentences("tanpa titik") == ["tanpa titik"]
+
+
+import pytest as _pytest  # noqa: E402
+
+from src.utils.text import is_join_request  # noqa: E402
+
+
+@_pytest.mark.parametrize(
+    "text",
+    [
+        "kurisu join",
+        "kurisu join dong",
+        "join vc",
+        "@Kurisu join voice dong",
+        "masuk ke voice dong",
+        "ikut ke vc ya kurisu",
+        "gabung ke channel voice",
+        "kurisu join me",
+        "can you join the voice chat?",
+        "bisa join sini?",
+        "Join voice!",
+    ],
+)
+def test_join_requests_detected(text):
+    assert is_join_request(text)
+
+
+@_pytest.mark.parametrize(
+    "text",
+    [
+        "kurisu halo",
+        "aku join server baru kemarin dan seru banget kurisu",
+        "ikut gue ke warung kurisu",
+        "kenapa kamu join vc kemarin?",
+        "kurisu masuk",  # terlalu ambigu tanpa kata voice
+        "how do I join the beta program of that thing kurisu",
+        "",
+    ],
+)
+def test_non_join_requests_ignored(text):
+    assert not is_join_request(text)

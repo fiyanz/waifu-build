@@ -15,6 +15,7 @@ from src.voice.audio import STT_RATE, SAMPLE_WIDTH, pcm16_to_float32
 
 ALLOWED_LANGUAGES = ("id", "en")
 MIN_SAMPLES = STT_RATE // 4  # < 0,25 detik: abaikan
+CONFIDENT_SHARE = 0.75  # porsi id vs en minimal agar bahasa dianggap pasti
 
 # Frasa yang sering "dikarang" Whisper dari keheningan/noise.
 _HALLUCINATIONS = (
@@ -34,6 +35,7 @@ class Transcript:
     text: str
     language: str
     duration: float
+    confident: bool = True  # False bila deteksi bahasa ragu-ragu; jangan dijadikan bahasa tetap pengguna
 
 
 def is_hallucination(text: str) -> bool:
@@ -85,16 +87,32 @@ class WhisperSTT:
         # Dengan `language_hint` deteksi dilewati (hemat ~satu pass encoder, hampir separuh waktu).
         hint = language_hint if language_hint in ALLOWED_LANGUAGES else None
         segments, info = model.transcribe(samples, language=hint, **options)
-        language = hint or info.language
-        if language not in ALLOWED_LANGUAGES:
-            # Deteksi singkat sering salah (mis. Melayu); paksa ke bahasa bawaan.
-            language = self._default_language
-            segments, info = model.transcribe(samples, language=language, **options)
+        language, confident = hint or info.language, True
+        if hint is None:
+            language, confident = self._pick_language(info)
+            if language != info.language:
+                # Bahasa terdeteksi di luar id/en (mis. Melayu), atau id/en yang lebih mungkin berbeda
+                # dari pilihan teratas: ulangi dengan bahasa terpilih agar tidak jadi teks acak.
+                segments, info = model.transcribe(samples, language=language, **options)
 
         text = " ".join(seg.text.strip() for seg in segments).strip()
         if is_hallucination(text):
             return None
-        return Transcript(text=text, language=language, duration=len(samples) / STT_RATE)
+        return Transcript(text=text, language=language, duration=len(samples) / STT_RATE, confident=confident)
+
+    def _pick_language(self, info) -> tuple[str, bool]:
+        """Pilih id/en dari probabilitas deteksi. Mengembalikan (bahasa, yakin?).
+
+        Deteksi pada ujaran pendek sering ragu (mis. 'en' 0,42). Memilih salah lalu menguncinya
+        membuat ujaran berikutnya didekode dalam bahasa yang salah, jadi yang ragu tidak dikunci.
+        """
+        probs = dict(getattr(info, "all_language_probs", None) or [])
+        p_id, p_en = probs.get("id", 0.0), probs.get("en", 0.0)
+        total = p_id + p_en
+        if total <= 0:
+            return (info.language if info.language in ALLOWED_LANGUAGES else self._default_language), False
+        language = "id" if p_id > p_en else "en"
+        return language, max(p_id, p_en) / total >= CONFIDENT_SHARE
 
     async def transcribe(self, pcm: bytes, language: Optional[str] = None) -> Optional[Transcript]:
         """PCM 16 kHz mono s16le -> Transcript, atau None bila tidak ada ucapan yang jelas.

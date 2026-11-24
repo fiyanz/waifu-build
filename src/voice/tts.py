@@ -23,15 +23,33 @@ class TTSEngine(Protocol):
 
 
 class PiperEngine:
-    def __init__(self, model_path: Path):
-        from piper import PiperVoice
+    def __init__(
+        self,
+        model_path: Path,
+        *,
+        pitch: float = 1.0,
+        speed: float = 1.0,
+        noise_scale: Optional[float] = None,
+        noise_w: Optional[float] = None,
+    ):
+        from piper import PiperVoice, SynthesisConfig
 
+        if pitch <= 0 or speed <= 0:
+            raise ValueError("pitch dan speed harus > 0")
         self._voice = PiperVoice.load(model_path)
+        self._pitch = pitch
+        # Pitch dinaikkan dengan memutar sampel pada sample rate lebih tinggi (nada naik, durasi turun);
+        # length_scale dinaikkan setara agar tempo bicara tetap.
+        self._syn = SynthesisConfig(
+            length_scale=(pitch / speed),
+            noise_scale=noise_scale,
+            noise_w_scale=noise_w,
+        )
 
     def synthesize(self, text: str) -> tuple[np.ndarray, int]:
-        parts = [chunk.audio_int16_array for chunk in self._voice.synthesize(text)]
+        parts = [chunk.audio_int16_array for chunk in self._voice.synthesize(text, self._syn)]
         audio = np.concatenate(parts) if parts else np.zeros(0, dtype=np.int16)
-        return audio, self._voice.config.sample_rate
+        return audio, int(self._voice.config.sample_rate * self._pitch)
 
 
 class KokoroEngine:
@@ -91,13 +109,23 @@ def _piper_path(settings: Settings, voice: str) -> Path:
     return settings.models_dir / "piper" / f"{voice}.onnx"
 
 
+def _piper(path: Path, settings: Settings) -> PiperEngine:
+    return PiperEngine(
+        path,
+        pitch=settings.piper_pitch,
+        speed=settings.piper_speed,
+        noise_scale=settings.piper_noise_scale,
+        noise_w=settings.piper_noise_w,
+    )
+
+
 def build_tts_router(settings: Settings) -> TTSRouter:
     """Muat engine yang file modelnya tersedia. Gagal bila tidak ada satu pun."""
     engines: dict[Language, TTSEngine] = {}
 
     id_path = _piper_path(settings, settings.piper_voice_id)
     if id_path.is_file():
-        engines["id"] = PiperEngine(id_path)
+        engines["id"] = _piper(id_path, settings)
     else:
         logger.warning("Model Piper Indonesia tidak ditemukan: %s", id_path)
 
@@ -105,13 +133,15 @@ def build_tts_router(settings: Settings) -> TTSRouter:
         base = settings.models_dir / "kokoro"
         model, voices = base / "kokoro-v1.0.int8.onnx", base / "voices-v1.0.bin"
         if model.is_file() and voices.is_file():
-            engines["en"] = KokoroEngine(model, voices, settings.kokoro_voice, settings.kokoro_threads)
+            engines["en"] = KokoroEngine(
+                model, voices, settings.kokoro_voice, settings.kokoro_threads, settings.kokoro_speed
+            )
         else:
             logger.warning("Model Kokoro tidak ditemukan di %s", base)
     else:
         en_path = _piper_path(settings, settings.piper_voice_en)
         if en_path.is_file():
-            engines["en"] = PiperEngine(en_path)
+            engines["en"] = _piper(en_path, settings)
         else:
             logger.warning("Model Piper English tidak ditemukan: %s", en_path)
 

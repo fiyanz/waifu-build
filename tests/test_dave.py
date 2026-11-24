@@ -101,3 +101,20 @@ def test_delegates_rtcp_and_key_updates():
     assert dec.decrypt_rtcp(b"x") == b"rtcp:x"
     dec.update_secret_key(b"newkey")
     assert dec._inner.key == b"newkey"
+
+
+def test_rtp_padding_is_stripped_before_dave_decrypt():
+    """Frame DAVE yang dibungkus padding RTP (`...fafa01`) gagal dibuka bila padding tidak dibuang."""
+    session = FakeSession()
+    dec, packet = make(session=session, payload=b"frame" + b"\xfa\xfa" + b"\x01")
+    packet.padding = True
+    dec.decrypt_rtp(packet)
+    assert session.calls[0][2] == b"frame\xfa\xfa"
+
+
+def test_padding_bit_off_leaves_payload_untouched():
+    session = FakeSession()
+    dec, packet = make(session=session, payload=b"frame\xfa\xfa\x01")
+    packet.padding = False
+    dec.decrypt_rtp(packet)
+    assert session.calls[0][2] == b"frame\xfa\xfa\x01"

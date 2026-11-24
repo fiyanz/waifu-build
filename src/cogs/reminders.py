@@ -42,7 +42,10 @@ class RemindersCog(commands.Cog):
                 everyone=False, roles=False, replied_user=False, users=[discord.Object(id=reminder.user_id)]
             ),
         )
-        logger.info("Reminder %s terkirim ke channel %s", reminder.id, reminder.channel_id)
+        logger.info(
+            "Reminder %s terkirim | user=%s | server=%s channel=%s | mode=%s",
+            reminder.id, reminder.user_id, reminder.guild_id, reminder.channel_id, reminder.mode,
+        )
 
         if reminder.mode == "voice" and self._voice_lookup is not None:
             session = self._voice_lookup(reminder.guild_id)

@@ -36,6 +36,7 @@ async def create_bot(settings: Settings) -> Tuple[commands.Bot, Agent, MemorySto
         base_url=settings.openrouter_base_url,
         temperature=settings.temperature,
         max_tokens=settings.max_tokens,
+        reasoning_effort=settings.openrouter_reasoning_effort,
     )
     history = ConversationHistory(
         max_messages=settings.history_max_messages,
@@ -61,7 +62,7 @@ async def create_bot(settings: Settings) -> Tuple[commands.Bot, Agent, MemorySto
     voice_cog = VoiceCog(bot, agent, settings)
     services["discord"] = DiscordActions(bot, voice_cog)
     await bot.add_cog(voice_cog)
-    await bot.add_cog(ChatCog(bot, agent, settings, voice_lookup=voice_cog.session_for))
+    await bot.add_cog(ChatCog(bot, agent, settings, voice_lookup=voice_cog.session_for, voice_join=voice_cog.join_member))
     await bot.add_cog(RemindersCog(bot, store, voice_lookup=voice_cog.session_for))
     return bot, agent, store
 

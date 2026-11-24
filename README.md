@@ -35,7 +35,7 @@ docker compose up --build
 
 | | |
 |---|---|
-| Chat | mention bot, atau tulis salah satu `KEYWORDS` (kata utuh) |
+| Chat | mention bot, tulis salah satu `KEYWORDS` (kata utuh), atau reply ke pesan bot. Setelah bot membalas, pesan lanjutan Anda di channel itu dijawab tanpa mention selama `CONVERSATION_WINDOW_SECONDS` |
 | `!join` / `!leave` | bot masuk/keluar voice channel tempat Anda berada |
 | `!say <teks>` | bot mengucapkan teks (hanya `OWNER_ID`) |
 | `!ping`, `!hello` | tes sederhana |
@@ -53,6 +53,7 @@ Semua lewat `.env` (lengkap di [.env.example](.env.example)).
 | `OPENROUTER_MODEL` | ya | ID model dari openrouter.ai/models. Pilih yang mendukung **tools**, fasih Indonesia/English, dan latensi token pertama rendah |
 | `OPENROUTER_SUMMARY_MODEL` | tidak | Model murah untuk meringkas percakapan lama |
 | `OWNER_ID`, `TRUSTED_USER_IDS` | tidak | Hanya mereka yang bisa memicu tool aksi Discord (join/leave voice, kirim pesan ke channel lain) |
+| `CONVERSATION_WINDOW_SECONDS` | tidak | Lama (detik, bawaan 120) pesan lanjutan dijawab tanpa mention setelah balasan bot; `0` = mati |
 | `PERSONA` | tidak | Nama file di `personas/<nama>.md` |
 | `TTS_EN_ENGINE` | tidak | `kokoro` (natural) atau `piper` (lebih cepat) untuk English |
 | `WHISPER_MODEL` | tidak | `tiny`, `base` (bawaan), atau `small` |

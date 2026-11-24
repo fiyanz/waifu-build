@@ -82,3 +82,29 @@ class SentenceChunker:
         rest = self._buffer.strip()
         self._buffer = ""
         return [rest] if rest else []
+
+
+_JOIN_STRONG = r"(?:join|joins|joining|gabung|ngegabung|nimbrung)"  # cukup jelas bila pesannya pendek
+_JOIN_WEAK = r"(?:masuk|ikut|ikutan)"  # hanya bila ada kata voice/vc
+_VOICE_CONTEXT = r"(?:voice|vc|suara|channel|sini|here)"
+_QUESTION_START = re.compile(r"^(?:kenapa|mengapa|why|kapan|when|how|gimana|bagaimana)\b", re.IGNORECASE)
+
+
+def is_join_request(text: str) -> bool:
+    """True bila pesan meminta bot bergabung ke voice channel ("kurisu join vc", "masuk ke voice dong").
+
+    Sengaja konservatif: hanya dipanggil untuk pesan yang sudah ditujukan ke bot. Pesan panjang tanpa
+    kata voice/vc (mis. "aku join server baru kemarin") tidak dihitung.
+    """
+    cleaned = re.sub(r"@\S+", " ", text)
+    cleaned = re.sub(r"[^\w\s]", " ", cleaned).strip().lower()
+    if not cleaned or _QUESTION_START.match(cleaned):
+        return False
+    words = cleaned.split()
+    has_context = re.search(rf"(?<!\w){_VOICE_CONTEXT}(?!\w)", cleaned) is not None
+    if re.search(rf"(?<!\w){_JOIN_STRONG}(?!\w)", cleaned):
+        # "join me/us" juga permintaan; selain itu butuh konteks voice atau pesan yang pendek.
+        return has_context or len(words) <= 4 or re.search(r"(?<!\w)join\s+(?:me|us)(?!\w)", cleaned) is not None
+    if re.search(rf"(?<!\w){_JOIN_WEAK}(?!\w)", cleaned):
+        return has_context
+    return False

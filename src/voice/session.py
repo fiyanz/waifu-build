@@ -13,7 +13,7 @@ from src.agent.loop import Agent
 from src.agent.types import Turn
 from src.config import Settings
 from src.llm.types import LLMError
-from src.utils.logging_config import logger
+from src.utils.logging_config import logger, preview, where, who
 from src.utils.text import SentenceChunker, split_sentences
 from src.voice.dave import DaveVoiceRecvClient
 from src.voice.player import SpeechPlayer
@@ -71,7 +71,7 @@ class VoiceSession:
         self.vc.listen(self._sink)
         self._sink.start()
         self._worker = asyncio.create_task(self._work())
-        logger.info("Sesi voice dimulai di %s", getattr(self.channel, "name", self.channel))
+        logger.info("Sesi voice dimulai | %s", where(getattr(self.channel, "guild", None), self.channel))
 
     async def close(self) -> None:
         self.interrupt()
@@ -85,7 +85,7 @@ class VoiceSession:
             logger.debug("stop_listening gagal (diabaikan)", exc_info=True)
         if self.vc.is_connected():
             await self.vc.disconnect()
-        logger.info("Sesi voice ditutup")
+        logger.info("Sesi voice ditutup | %s", where(getattr(self.channel, "guild", None), self.channel))
 
     # ---- barge-in ----------------------------------------------------------------
     @property
@@ -93,8 +93,11 @@ class VoiceSession:
         return self.player.speaking or (self._response is not None and not self._response.done())
 
     def _on_speech_start(self, user: discord.abc.User) -> None:
-        if self.busy:
-            logger.info("Barge-in oleh %s", getattr(user, "display_name", user))
+        # Hanya memotong suara yang SEDANG diputar. Selama bot masih "berpikir" (menunggu LLM), suara
+        # baru tidak membatalkan apa pun: noise atau Anda yang menambahkan kalimat justru membuat
+        # respons tak pernah keluar. Ujaran lengkap berikutnya akan menggantikan respons lama (_begin).
+        if self.player.speaking:
+            logger.info("Barge-in oleh %s", who(user))
             self.interruptions += 1
             self.interrupt()
 
@@ -112,6 +115,8 @@ class VoiceSession:
             logger.warning("Antrean ujaran penuh, ujaran dari %s dibuang", getattr(user, "display_name", user))
 
     def _language_hint(self, user_id: int) -> Optional[str]:
+        if self.settings.stt_language != "auto":
+            return self.settings.stt_language
         lang, count = self._lang.get(user_id, ("", 0))
         return None if not lang or count % REDETECT_EVERY == 0 else lang
 
@@ -119,20 +124,38 @@ class VoiceSession:
         while True:
             user, pcm = await self._queue.get()
             try:
-                await self._handle(user, pcm)
+                await self._begin(user, pcm)  # tidak menunggu respons selesai agar ujaran baru tetap bisa diproses
             except asyncio.CancelledError:
                 raise
             except Exception:
                 logger.exception("Gagal menangani ujaran")
 
     async def _handle(self, user: discord.abc.User, pcm: bytes) -> None:
+        """Proses satu ujaran sampai responsnya selesai."""
+        response = await self._begin(user, pcm)
+        if response is not None:
+            await asyncio.wait({response})  # barge-in membatalkan respons tanpa mematikan pemanggil
+
+    async def _begin(self, user: discord.abc.User, pcm: bytes) -> Optional["asyncio.Task[None]"]:
+        """Transkripsi ujaran lalu mulai responsnya (tanpa menunggu). None bila tidak ada ucapan."""
         heard_at = self._clock()
         transcript = await self.stt.transcribe(pcm, self._language_hint(user.id))
+        stt_seconds = self._clock() - heard_at
         if transcript is None:
-            return
+            return None
         _, count = self._lang.get(user.id, ("", 0))
-        self._lang[user.id] = (transcript.language, count + 1)
-        logger.info("[%s] %s (%s, %.1fs audio)", user.display_name, transcript.text, transcript.language, transcript.duration)
+        # Bahasa yang ragu tidak dikunci: ujaran berikutnya dideteksi ulang, bukan dipaksa salah bahasa.
+        if transcript.confident:
+            self._lang[user.id] = (transcript.language, count + 1)
+        logger.info(
+            "Ujaran voice | %s | %s | bahasa=%s, %.1f dtk audio, STT %.1f dtk",
+            who(user),
+            where(getattr(self.channel, "guild", None), self.channel),
+            transcript.language,
+            transcript.duration,
+            stt_seconds,
+        )
+        logger.debug("Isi ujaran dari %s: %s", user.display_name, preview(transcript.text))
 
         guild = getattr(self.channel, "guild", None)
         turn = Turn(
@@ -144,36 +167,55 @@ class VoiceSession:
             is_trusted=self.settings.is_trusted(user.id),
             guild_id=guild.id if guild else None,
         )
-        self._response = asyncio.create_task(self._respond(turn, heard_at))
-        await asyncio.wait({self._response})  # barge-in membatalkan _response tanpa mematikan worker
+        if self._response is not None and not self._response.done():
+            logger.info("Respons sebelumnya diganti oleh ujaran baru dari %s", who(user))
+            self.interrupt()
+        self._response = asyncio.create_task(self._respond(turn, heard_at, stt_seconds))
+        return self._response
 
     # ---- keluaran ----------------------------------------------------------------
-    async def _respond(self, turn: Turn, heard_at: float) -> None:
+    async def _respond(self, turn: Turn, heard_at: float, stt_seconds: float = 0.0) -> None:
         chunker = SentenceChunker()
+        timing = {"stt": stt_seconds, "llm_start": self._clock(), "first_token": None}
         try:
             async with aclosing(self.agent.respond_stream(turn)) as stream:
                 async for delta in stream:
+                    if timing["first_token"] is None:
+                        timing["first_token"] = self._clock()
                     for sentence in chunker.feed(delta):
-                        await self._speak_sentence(sentence, heard_at)
+                        await self._speak_sentence(sentence, heard_at, timing)
                 for sentence in chunker.flush():
-                    await self._speak_sentence(sentence, heard_at)
+                    await self._speak_sentence(sentence, heard_at, timing)
         except asyncio.CancelledError:
             logger.info("Respons dibatalkan (barge-in)")
             raise
         except LLMError:
             logger.exception("LLM gagal di voice")
-            await self._speak_sentence(self.agent.persona.error_reply, heard_at)
+            await self._speak_sentence(self.agent.persona.error_reply, heard_at, timing)
         except Exception:
             logger.exception("Respons voice gagal")
 
-    async def _speak_sentence(self, sentence: str, heard_at: Optional[float] = None) -> None:
+    async def _speak_sentence(
+        self, sentence: str, heard_at: Optional[float] = None, timing: Optional[dict] = None
+    ) -> None:
+        tts_started = self._clock()
         pcm = await self.tts.synthesize(sentence)
         if not pcm:
             return
         if heard_at is not None and not self.player.speaking:
             # Kalimat pertama sebuah respons: ukur dari akhir ujaran sampai audio masuk antrean.
-            self.last_latency = self._clock() - heard_at
+            now = self._clock()
+            self.last_latency = now - heard_at
             logger.info("Latensi akhir ujaran -> suara pertama: %.2f dtk", self.last_latency)
+            if timing is not None:
+                first = timing["first_token"]
+                logger.info(
+                    "Rincian latensi | STT %.1f dtk | LLM token pertama %s | sisa LLM sampai kalimat lengkap %.1f dtk | TTS %.1f dtk",
+                    timing["stt"],
+                    f"{first - timing['llm_start']:.1f} dtk" if first is not None else "-",
+                    max(0.0, tts_started - (first if first is not None else timing["llm_start"])),
+                    now - tts_started,
+                )
         self.player.enqueue(pcm)
 
     async def say(self, text: str) -> None:

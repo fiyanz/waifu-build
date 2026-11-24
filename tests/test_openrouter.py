@@ -136,3 +136,25 @@ async def test_stream_wraps_sdk_errors():
     err = openai.APIConnectionError(request=httpx.Request("POST", "https://x"))
     with pytest.raises(LLMError):
         [c async for c in _provider(FakeCompletions(error=err)).stream([])]
+
+
+async def test_complete_reports_finish_reason():
+    response = NS(choices=[NS(message=_msg(content=""), finish_reason="length")])
+    result = await _provider(FakeCompletions(response=response)).complete([{"role": "user", "content": "hi"}])
+    assert result.content == ""
+    assert result.finish_reason == "length"
+
+
+async def test_reasoning_effort_is_sent_via_extra_body():
+    comp = FakeCompletions(response=NS(choices=[NS(message=_msg(content="hai"), finish_reason="stop")]))
+    client = NS(chat=NS(completions=comp))
+    provider = OpenRouterProvider("key", "m", client=client, reasoning_effort="low")
+    await provider.complete([{"role": "user", "content": "hi"}])
+    assert comp.kwargs["extra_body"] == {"reasoning": {"effort": "low"}}
+
+
+async def test_no_reasoning_param_by_default():
+    comp = FakeCompletions(response=NS(choices=[NS(message=_msg(content="hai"), finish_reason="stop")]))
+    provider = OpenRouterProvider("key", "m", client=NS(chat=NS(completions=comp)))
+    await provider.complete([{"role": "user", "content": "hi"}])
+    assert "extra_body" not in comp.kwargs

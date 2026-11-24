@@ -147,7 +147,8 @@ async def test_barge_in_while_speaking_stops_audio_and_cancels_response():
     assert vc.play.call_args.args[0].read() == b""  # sumber audio dikosongkan
 
 
-async def test_barge_in_before_any_audio_cancels_response_only():
+async def test_speech_start_while_still_thinking_does_not_cancel_response():
+    """Selama menunggu LLM, noise/kalimat tambahan tidak boleh membatalkan respons (bug: tak pernah menjawab)."""
     gate = asyncio.Event()
     session, vc = make_session(agent=FakeAgent(gate=gate, gate_at=0))
 
@@ -156,8 +157,47 @@ async def test_barge_in_before_any_audio_cancels_response_only():
     assert session.busy and not vc.play.called  # masih "berpikir"
 
     session._on_speech_start(user(2))
+    await asyncio.sleep(0.05)
+    assert session.interruptions == 0 and not session._response.done()
+
+    gate.set()
     await asyncio.wait_for(handle, timeout=2)
-    assert session.interruptions == 1 and session._response.cancelled()
+    assert vc.play.called  # jawabannya tetap keluar
+
+
+async def test_new_utterance_supersedes_pending_response():
+    gate = asyncio.Event()
+    agent = FakeAgent(gate=gate, gate_at=0)
+    session, _ = make_session(agent=agent)
+    await session.start()
+    try:
+        await session._on_utterance(user(), PCM)
+        await asyncio.sleep(0.05)
+        first = session._response
+        assert first is not None and not first.done()
+
+        await session._on_utterance(user(), PCM)  # ujaran lengkap baru, saat jawaban pertama belum keluar
+        await asyncio.sleep(0.1)
+        assert first.cancelled()  # diganti
+        assert session._response is not first and len(agent.turns) == 2
+    finally:
+        await session.close()
+
+
+async def test_low_confidence_language_is_not_made_sticky():
+    stt = FakeSTT([Transcript("halo", "en", 1.0, confident=False)])
+    session, _ = make_session(stt=stt)
+    for _ in range(3):
+        await session._handle(user(), PCM)
+    assert stt.calls == [None, None, None]  # selalu deteksi ulang, tidak dikunci ke 'en'
+
+
+async def test_forced_stt_language_is_always_the_hint():
+    stt = FakeSTT([Transcript("halo", "id", 1.0)])
+    session, _ = make_session(stt=stt, stt_language="id")
+    for _ in range(3):
+        await session._handle(user(), PCM)
+    assert stt.calls == ["id", "id", "id"]
 
 
 async def test_speech_start_when_idle_is_not_an_interruption():

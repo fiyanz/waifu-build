@@ -28,6 +28,7 @@ class LLMResult:
     content: str = ""
     tool_calls: tuple[ToolCall, ...] = ()
     citations: tuple[Citation, ...] = ()
+    finish_reason: str = ""  # mis. "stop", "length" (kehabisan token), "tool_calls"
 
 
 @dataclass(frozen=True)

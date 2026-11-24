@@ -21,8 +21,10 @@ class OpenRouterProvider:
         base_url: str = DEFAULT_BASE_URL,
         temperature: float = 0.7,
         max_tokens: int = 500,
+        reasoning_effort: str = "",
         client: Optional[AsyncOpenAI] = None,
     ):
+        self._reasoning_effort = reasoning_effort
         self._model = model
         self._temperature = temperature
         self._max_tokens = max_tokens
@@ -51,8 +53,11 @@ class OpenRouterProvider:
         }
         if tools:
             kwargs["tools"] = list(tools)
-        if extra_body:
-            kwargs["extra_body"] = extra_body
+        body = dict(extra_body or {})
+        if self._reasoning_effort:
+            body.setdefault("reasoning", {"effort": self._reasoning_effort})
+        if body:
+            kwargs["extra_body"] = body
         return kwargs
 
     @staticmethod
@@ -87,6 +92,7 @@ class OpenRouterProvider:
         if not response.choices:
             raise LLMError("OpenRouter tidak mengembalikan pilihan jawaban")
         message = response.choices[0].message
+        finish_reason = getattr(response.choices[0], "finish_reason", None) or ""
         calls = tuple(
             ToolCall(id=tc.id, name=tc.function.name, arguments=tc.function.arguments or "{}")
             for tc in (message.tool_calls or [])
@@ -96,6 +102,7 @@ class OpenRouterProvider:
             content=message.content or "",
             tool_calls=calls,
             citations=self._parse_citations(message),
+            finish_reason=finish_reason,
         )
 
     async def stream(
@@ -111,12 +118,14 @@ class OpenRouterProvider:
         kwargs = self._request_kwargs(messages, model, tools, temperature, max_tokens, extra_body)
         text_parts: list[str] = []
         calls: dict[int, dict[str, str]] = {}
+        finish_reason = ""
 
         try:
             response = await self._client.chat.completions.create(stream=True, **kwargs)
             async for chunk in response:
                 if not chunk.choices:
                     continue
+                finish_reason = getattr(chunk.choices[0], "finish_reason", None) or finish_reason
                 delta = chunk.choices[0].delta
                 if delta.content:
                     text_parts.append(delta.content)
@@ -139,4 +148,6 @@ class OpenRouterProvider:
             for _, s in sorted(calls.items())
             if s["name"]
         )
-        yield StreamChunk(result=LLMResult(content="".join(text_parts), tool_calls=tool_calls))
+        yield StreamChunk(
+            result=LLMResult(content="".join(text_parts), tool_calls=tool_calls, finish_reason=finish_reason)
+        )

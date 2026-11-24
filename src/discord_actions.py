@@ -8,7 +8,7 @@ import discord
 from discord.ext import commands
 
 from src.cogs.voice import VoiceCog
-from src.utils.logging_config import logger
+from src.utils.logging_config import logger, where
 
 MAX_MESSAGE_CHARS = 1900
 
@@ -57,5 +57,5 @@ class DiscordActions:
         if not text:
             return {"ok": False, "reason": "pesan kosong"}
         await channel.send(text, allowed_mentions=discord.AllowedMentions.none())
-        logger.info("Agent mengirim pesan ke channel %s di guild %s", channel_id, guild_id)
+        logger.info("Agent mengirim pesan | %s | %d karakter", where(guild, channel), len(text))
         return {"ok": True, "channel": getattr(channel, "name", str(channel_id))}
